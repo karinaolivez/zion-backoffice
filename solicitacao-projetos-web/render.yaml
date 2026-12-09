@@ -1,0 +1,22 @@
+# Blueprint do Render para a versão web do módulo de solicitação de projetos
+services:
+  - type: web
+    name: zion-solicitacao-projetos
+    runtime: node
+    plan: free
+    rootDir: solicitacao-projetos-web
+    buildCommand: npm ci && npm run build
+    startCommand: npm start
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: DATABASE_URL
+        sync: false
+      - key: SENHA_MODERACAO
+        sync: false
+      - key: SENHA_KANBAN
+        sync: false
+      - key: SENHA_LIDERES
+        sync: false
+      - key: SESSION_SECRET
+        generateValue: true
