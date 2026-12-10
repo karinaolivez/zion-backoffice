@@ -226,13 +226,26 @@ export const TechBoard = () => {
   }, [cards, assigneeFilter, onlyOverdue]);
 
   /** Nome de quem está usando (fica salvo no navegador e vai para o histórico) */
-  const ensureName = (): string | null => {
+  const [nameAsk, setNameAsk] = useState<null | { then?: (name: string) => void }>(null);
+  const [nameDraft, setNameDraft] = useState('');
+
+  /** Devolve o nome salvo; se ainda não tem, abre a janelinha e segue com `then` depois */
+  const ensureName = (then?: (name: string) => void): string | null => {
     if (myName) return myName;
-    const name = (window.prompt(t('askName')) || '').trim();
-    if (!name) return null;
+    setNameDraft('');
+    setNameAsk({ then });
+    return null;
+  };
+
+  const confirmName = (event: React.FormEvent) => {
+    event.preventDefault();
+    const name = nameDraft.trim();
+    if (!name) return;
     setMyName(name);
     saveMyName(name);
-    return name;
+    const pending = nameAsk?.then;
+    setNameAsk(null);
+    pending?.(name);
   };
 
   /** Atualiza otimista e volta atrás se a API falhar */
@@ -273,9 +286,9 @@ export const TechBoard = () => {
   };
 
   const takeCard = (card: TechBoardCard) => {
-    const name = ensureName();
-    if (!name) return;
-    updateCard(card.id, { assignee: name, actor: name });
+    const take = (name: string) => updateCard(card.id, { assignee: name, actor: name });
+    const name = ensureName(take);
+    if (name) take(name);
   };
 
   // ---------------------------------------------------------------------------
@@ -478,6 +491,29 @@ export const TechBoard = () => {
         </div>
       </main>
 
+      {/* Nome de quem está usando (no lugar do window.prompt, que alguns navegadores bloqueiam) */}
+      <Dialog open={!!nameAsk} onOpenChange={(open) => !open && setNameAsk(null)}>
+        <DialogContent className="bg-[#09101C] border-white/10 text-white sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle>{t('askName')}</DialogTitle>
+          </DialogHeader>
+          <form onSubmit={confirmName} className="space-y-4">
+            <Input
+              autoFocus
+              autoComplete="name"
+              value={nameDraft}
+              onChange={(e) => setNameDraft(e.target.value)}
+              className="bg-white/10 border-white/20 text-white"
+            />
+            <DialogFooter>
+              <Button type="submit" disabled={!nameDraft.trim()}>
+                {t('save')}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
       <CardDialog
         card={editing}
         myName={myName}
@@ -497,7 +533,7 @@ export const TechBoard = () => {
           }
         }}
         onDelete={async () => {
-          if (!editing || !window.confirm(t('confirmDelete'))) return;
+          if (!editing) return;
           try {
             await techBoardService.deleteCard(editing.id);
             setCards((prev) => prev.filter((c) => c.id !== editing.id));
@@ -542,7 +578,7 @@ interface CardDialogProps {
   card: TechBoardCard | null;
   isNew?: boolean;
   myName: string;
-  ensureName: () => string | null;
+  ensureName: (then?: (name: string) => void) => string | null;
   onClose: () => void;
   onSave: (changes: UpdateTechBoardCardData) => Promise<void>;
   onDelete?: () => Promise<void>;
@@ -558,6 +594,7 @@ const CardDialog = ({ card, isNew, myName, ensureName, onClose, onSave, onDelete
   const [dueDate, setDueDate] = useState('');
   const [column, setColumn] = useState<TechBoardColumn>('BACKLOG');
   const [saving, setSaving] = useState(false);
+  const [deleteArmed, setDeleteArmed] = useState(false);
 
   const [events, setEvents] = useState<TechBoardCardEvent[]>([]);
   const [loadingEvents, setLoadingEvents] = useState(false);
@@ -796,9 +833,14 @@ const CardDialog = ({ card, isNew, myName, ensureName, onClose, onSave, onDelete
 
         <DialogFooter className="flex-col-reverse sm:flex-row sm:justify-between gap-2">
           {!isNew && onDelete ? (
-            <Button variant="ghost" className="text-red-400 hover:text-red-300" onClick={onDelete}>
+            <Button
+              variant="ghost"
+              className="text-red-400 hover:text-red-300"
+              onClick={() => (deleteArmed ? onDelete() : setDeleteArmed(true))}
+              onBlur={() => setDeleteArmed(false)}
+            >
               <Trash2 className="w-4 h-4 mr-2" />
-              {t('delete')}
+              {deleteArmed ? t('confirmDelete') : t('delete')}
             </Button>
           ) : (
             <span />

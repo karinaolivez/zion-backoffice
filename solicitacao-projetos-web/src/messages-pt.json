@@ -125,7 +125,7 @@
   "saved": "Card atualizado",
   "saveError": "Erro ao salvar o card",
   "loadError": "Erro ao carregar o Kanban",
-  "confirmDelete": "Remover este card do Kanban?",
+  "confirmDelete": "Clique de novo para remover",
   "delete": "Remover",
   "cancel": "Cancelar",
   "save": "Salvar",
